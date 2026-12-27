@@ -2,7 +2,7 @@
 
 在 Hyper-V Linux 客机中用一个驱动管理 Intel GPU 和 NPU 分区。GPU 提供 OpenGL、Vulkan 和 VA-API，NPU 通过 Level Zero 和 OpenVINO 执行推理。客机可以只分配 GPU、只分配 NPU，或同时分配两者。
 
-**v0.13.0** 使用 `accelp.ko` 0.7.0，已在 Debian 13 amd64 和 Arrow Lake-S 上验证 GPU `8086:7D67` 与 NPU `8086:AD1D` 同时工作。[NPU 入门和共享张量示例](docs/NPU.zh-CN.md)介绍应用侧零拷贝。NPU 接口仅适合可信测试环境。
+**v0.13.0 正式支持 Intel NPU 分区推理**。在 Debian 13 amd64 和 Arrow Lake-S 上，`accelp.ko` 0.7.0 已验证可单独使用 Intel AI Boost（`8086:AD1D`），也可与核显（`8086:7D67`）同时工作。推理需要单独安装 Intel Level Zero 和 OpenVINO。详见 [NPU 配置、权限和共享张量示例](docs/NPU.zh-CN.md)。
 
 [下载发行包](https://github.com/chummumm/Hyper-V-Accel-P/releases/latest) · [安装与内核构建](docs/NATIVE.zh-CN.md) · [用户态构建与应用配置](docs/IRIS.zh-CN.md) · [验证结果和限制](docs/VALIDATION.zh-CN.md) · [English](docs/README.en.md)
 
@@ -36,6 +36,6 @@
 3. 有 NPU 分区时按 [NPU 指南](docs/NPU.zh-CN.md)安装独立的 Intel 运行库并验证推理。
 4. 使用 GPU 且无桌面时，普通用户可以用 `accelp-wayland chromium` 启动临时 Weston 会话。`accelp-run` 选择图形、视频和媒体 OpenCL 环境，`accelp-rusticl` 选择通用计算环境。两个入口随包安装。[应用指南](docs/IRIS.zh-CN.md)列出 Chromium、FFmpeg、Plex 和 Vulkan 的用法。
 
-这是面向特定硬件的实验驱动。宿主显卡驱动变化可能影响命令提交。Vulkan 仅通过选定的 CTS 用例，尚未获得一致性认证。纯无头 Chromium 的能力取决于浏览器构建，WebGPU Core 已在离屏 Wayland 下验证。
+宿主显卡驱动变化可能影响命令提交。Vulkan 仅通过选定的 CTS 用例，尚未获得一致性认证。纯无头 Chromium 的能力取决于浏览器构建，WebGPU Core 已在离屏 Wayland 下验证。
 
 许可证和上游来源见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE.md)。

@@ -1,6 +1,8 @@
 # Hyper-V Accel-P
 
-Release `v0.13.0` uses one guest module, `accelp.ko` 0.7.0, for an Intel GPU partition, an NPU partition, or both. The module loads at boot. It registers only the nodes for bound partitions and creates client sessions on open. The tested combination is an Arrow Lake-S iGPU (`8086:7D67`) and Intel AI Boost (`8086:AD1D`) on Debian 13 amd64. NPU access requires a trusted privileged client, Intel Level Zero and OpenVINO. The [shared I/O test](../tests/npu/shared_io.py) reuses the request’s mapped buffers. It checks application-side sharing only. See the [NPU guide](NPU.zh-CN.md).
+**Release `v0.13.0` officially supports Intel NPU inference on Hyper-V.** The guest module `accelp.ko` 0.7.0 supports a GPU partition, an NPU partition, or both. We verified Intel AI Boost (`8086:AD1D`) and the Arrow Lake-S iGPU (`8086:7D67`) on Debian 13 amd64. The module loads at boot and registers a device node for each bound partition. Opening a node creates a client session.
+
+NPU inference requires separately installed Intel Level Zero and OpenVINO runtimes. The process that opens the NPU device must have `CAP_SYS_ADMIN` and issue its own ioctls. See the [NPU guide](NPU.zh-CN.md) for the supported configuration and limits. The [shared I/O test](../tests/npu/shared_io.py) verifies application-side sharing of the inference request’s mapped buffers.
 
 The new tools use the `accelp-` prefix. Upgrade the guest module and libraries together. The DRM name and VA driver name are now `accelp`. Run `accelpctl status` to list nodes and counters.
 

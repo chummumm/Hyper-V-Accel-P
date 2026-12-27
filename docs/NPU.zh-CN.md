@@ -1,11 +1,11 @@
 # Intel NPU 分区与 OpenVINO 共享输入输出
 
-开发版使用一个 `accelp.ko` 管理 GPU 和 NPU。两者使用各自的适配器通道，共用全局 VMBus 通道。GPU 继续通过 DRM render 节点工作。计算分区注册为 DRM accel 节点，提供 Intel Level Zero 所需的部分 IVPU 接口。GPU 应用枚举适配器时会跳过计算分区。
+v0.13.0 使用一个 `accelp.ko` 管理 GPU 和 NPU。两者使用各自的适配器通道，共用全局 VMBus 通道。GPU 继续通过 DRM render 节点工作。计算分区注册为 DRM accel 节点，提供 Intel Level Zero 所需的部分 IVPU 接口。GPU 应用枚举适配器时会跳过计算分区。
 
 ## 环境
 
 - 已验证 Debian 13 amd64、Linux 6.12、Intel GPU `8086:7D67` 与 AI Boost `8086:AD1D`。客户机须能看到计算分区 `1414:008A`，只有图形分区 `1414:008E` 时无法使用 NPU。
-- 按[内核构建说明](NATIVE.zh-CN.md#构建)准备模块。仅在设备空闲时切换，旧版 gpup 与 accelp 不能同时使用同一全局通道。使用图形分区时还需升级相应的用户态库。v0.12.0 发行包仅提供图形模块。
+- 按[安装与内核构建说明](NATIVE.zh-CN.md)准备模块。仅在设备空闲时切换，旧版 gpup 与 accelp 不能同时使用同一全局通道。使用图形分区时还需升级相应的用户态库。v0.12.0 发行包仅提供图形模块。
 - 实测用户态为 [Intel Linux NPU 驱动 v1.39.1](https://github.com/intel/linux-npu-driver/releases/tag/v1.39.1) 中的 Level Zero 驱动和编译器、libze1 1.20.6、OpenVINO 2026.5.1 和 NumPy 2.5.5。NPU 用户态依赖需单独准备。核对 libze_loader.so.1 和 libze_intel_npu.so.1 可用，使用私有目录时可以通过 ZE_ENABLE_ALT_DRIVERS 指向后者的绝对路径。
 - 只在可信的隔离测试环境运行。打开和 ioctl 需要 CAP_SYS_ADMIN，并限制发起 ioctl 的进程。不要向不可信客户端授予该能力或传递文件描述符。
 

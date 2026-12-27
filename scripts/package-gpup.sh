@@ -8,7 +8,7 @@ dest=$(realpath -m "${2:?new package directory}")
 mkdir "$dest"
 scratch=$(mktemp -d "$dest/.deb.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
-version=0.13.0~dev1
+version=0.13.0
 module=$(sed -n 's/^PACKAGE_VERSION="\([0-9.]*\)"$/\1/p' "$root/kernel/gpup/dkms.conf")
 [[ $module =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 cmp "$root/kernel/gpup/dkms.conf" "$inputs/src/accelp-$module/dkms.conf"

@@ -2,11 +2,12 @@
 
 ## 安装发行包
 
-下方命令用于[从源码构建](PRODUCTION.zh-CN.md#构建与打包)的开发包，在生成的 packages 目录执行。Debian 包为 `hyperv-accelp`，DKMS 和内核模块均为 `accelp`，安装前缀为 `/opt/accelp`。升级前停止设备客户端，卸载旧模块后再加载新版。NPU 依赖见[单独说明](NPU.zh-CN.md)。使用已发布的 GPU 版请看 [v0.12.0 文档](https://github.com/chummumm/Hyper-V-Accel-P/tree/v0.12.0/docs)。
+从 [v0.13.0 发行页](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.13.0) 下载 Debian 安装包和 SHA256SUMS，在下载目录执行下方命令。也可以[从源码构建](PRODUCTION.zh-CN.md#构建与打包)。Debian 包为 `hyperv-accelp`，DKMS 和内核模块均为 `accelp`，安装前缀为 `/opt/accelp`。升级前停止设备客户端，卸载旧模块后再加载新版。NPU 依赖见[单独说明](NPU.zh-CN.md)。
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt install ./hyperv-accelp_0.13.0~dev1_amd64.deb "linux-headers-$(uname -r)"
+sudo apt-get -s install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
+sudo apt install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
 dkms status -m accelp
 modinfo -F version accelp
 modinfo -F signer accelp
@@ -14,11 +15,13 @@ modinfo -F signer accelp
 
 一个包包含图形、视频、媒体 OpenCL、Rusticl、运行时编译器和 DKMS 源码。安装时编译 `accelp.ko`，模块版本为 `0.7.0`。APT 同时安装 Debian 的 FFmpeg、Weston 和诊断工具。标准内核更新会带上对应头文件并触发 DKMS。重启前核对目标内核的模块，详见[部署说明](PRODUCTION.zh-CN.md#安装-debian-包)。
 
-已开启 Secure Boot 的客机需要信任本机 DKMS 签名证书。确认没有其他驱动占用该 GPU 分区。首次安装可以执行以下命令。
+已开启 Secure Boot 的客机需要信任本机 DKMS 签名证书。确认没有其他驱动占用目标分区。首次安装可以执行以下命令。
 
 ```bash
 sudo modprobe accelp
-cat /sys/module/accelp/version
+accelpctl status
+
+# 仅在绑定 GPU 时执行下列两条命令
 accelp-probe --report /dev/dri/renderD128
 accelp-video info
 ```

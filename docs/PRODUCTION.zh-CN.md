@@ -1,15 +1,19 @@
 # 受控节点部署与回归
 
-适用范围为自管、可信工作负载的 Debian 13 amd64 客机，每台连接一块受支持的 Intel 核显。历史实机基线为 `8086:7D67`。新平台与测试范围见[设备表](BACKENDS.zh-CN.md)。给宿主更新安排维护窗口，在测试节点通过回归后再推广。项目不会修改 Windows 更新策略。不要将该驱动当成不可信多租户的隔离边界。当前[验收结果与缺口](VALIDATION.zh-CN.md)需随版本一起审阅。
+适用范围为自管、可信工作负载的 Debian 13 amd64 客机，每台可使用一个受支持的 Intel GPU 分区、一个 NPU 分区或两者。历史实机基线为 `8086:7D67`。新平台与测试范围见[设备表](BACKENDS.zh-CN.md)。给宿主更新安排维护窗口，在测试节点通过回归后再推广。项目不会修改 Windows 更新策略。不要将该驱动当成不可信多租户的隔离边界。当前[验收结果与缺口](VALIDATION.zh-CN.md)需随版本一起审阅。
+
+## 分区与加载
+
+`accelp.ko` 同时包含 GPU 和 NPU 代码，随系统启动加载。GPU 分区（`1414:008E`）绑定后注册 `renderD*`，计算分区（`1414:008A`）绑定后注册 `accel*`。可用 `accelpctl status` 查看实际绑定。服务仅等待自身需要的设备节点。GPU 专用客机无需安装 NPU 运行库。仅使用 NPU 时也要留意完整 Debian 包会安装图形库及系统级加载配置，可按[内核构建说明](NATIVE.zh-CN.md#构建)单独构建模块。
 
 ## 安装 Debian 包
 
-下方命令用于[从源码构建](PRODUCTION.zh-CN.md#构建与打包)的开发包，在生成的 packages 目录执行。Debian 包为 `hyperv-accelp`，DKMS 和内核模块均为 `accelp`，安装前缀为 `/opt/accelp`。升级前停止设备客户端，卸载旧模块后再加载新版。NPU 依赖见[单独说明](NPU.zh-CN.md)。使用已发布的 GPU 版请看 [v0.12.0 文档](https://github.com/chummumm/Hyper-V-Accel-P/tree/v0.12.0/docs)。
+从 [v0.13.0 发行页](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.13.0) 下载 Debian 安装包和 SHA256SUMS，在下载目录执行下方命令。也可以[从源码构建](PRODUCTION.zh-CN.md#构建与打包)。Debian 包为 `hyperv-accelp`，DKMS 和内核模块均为 `accelp`，安装前缀为 `/opt/accelp`。升级前停止设备客户端，卸载旧模块后再加载新版。NPU 依赖见[单独说明](NPU.zh-CN.md)。
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt-get -s install ./hyperv-accelp_0.13.0~dev1_amd64.deb "linux-headers-$(uname -r)"
-sudo apt install ./hyperv-accelp_0.13.0~dev1_amd64.deb "linux-headers-$(uname -r)"
+sudo apt-get -s install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
+sudo apt install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
 dkms status -m accelp
 modinfo -F signer accelp
 modinfo -F version accelp

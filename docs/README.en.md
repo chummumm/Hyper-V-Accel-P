@@ -1,10 +1,10 @@
 # Hyper-V Accel-P
 
-The development branch uses one guest module, `accelp.ko` 0.7.0, for an Intel GPU partition and an optional NPU partition. The tested combination is an Arrow Lake-S iGPU (`8086:7D67`) and Intel AI Boost (`8086:AD1D`) on Debian 13 amd64. NPU access requires a trusted privileged client, Intel Level Zero and OpenVINO. The [shared I/O test](../tests/npu/shared_io.py) reuses the request’s mapped buffers. It checks application-side sharing only. See the [NPU guide](NPU.zh-CN.md).
+Release `v0.13.0` uses one guest module, `accelp.ko` 0.7.0, for an Intel GPU partition, an NPU partition, or both. The module loads at boot. It registers only the nodes for bound partitions and creates client sessions on open. The tested combination is an Arrow Lake-S iGPU (`8086:7D67`) and Intel AI Boost (`8086:AD1D`) on Debian 13 amd64. NPU access requires a trusted privileged client, Intel Level Zero and OpenVINO. The [shared I/O test](../tests/npu/shared_io.py) reuses the request’s mapped buffers. It checks application-side sharing only. See the [NPU guide](NPU.zh-CN.md).
 
-The new tools use the `accelp-` prefix. Upgrade the guest module and libraries together. The DRM name and VA driver name are now `accelp`. Run `accelpctl status` to list nodes and counters. For the GPU-only v0.12.0 package, follow the [versioned instructions](https://github.com/chummumm/Hyper-V-Accel-P/blob/v0.12.0/docs/README.en.md).
+The new tools use the `accelp-` prefix. Upgrade the guest module and libraries together. The DRM name and VA driver name are now `accelp`. Run `accelpctl status` to list nodes and counters.
 
-Release `v0.12.0` pairs DKMS 0.6.0 with one unified library. It automatically selects among 106 PCI IDs from Xe-LP (including Alder Lake-N) through Xe3P. Run `accelp-probe --list` for the offline catalog or `accelp-probe --report /dev/dri/renderD128` for detected routes. Other PCI IDs have only been tested offline. [VVC Main 10](VVC.zh-CN.md) decode targets 29 Lunar Lake, Panther Lake and Nova Lake IDs, subject to an available decode engine and a VA-API capable VVC client. Wildcat Lake, Arrow Lake and Alder Lake-N do not expose VVC. No VVC encoder is advertised.
+Release `v0.13.0` pairs DKMS 0.7.0 with one unified library. It automatically selects among 106 PCI IDs from Xe-LP (including Alder Lake-N) through Xe3P. Run `accelp-probe --list` for the offline catalog or `accelp-probe --report /dev/dri/renderD128` for detected routes. Other PCI IDs have only been tested offline. [VVC Main 10](VVC.zh-CN.md) decode targets 29 Lunar Lake, Panther Lake and Nova Lake IDs, subject to an available decode engine and a VA-API capable VVC client. Wildcat Lake, Arrow Lake and Alder Lake-N do not expose VVC. No VVC encoder is advertised.
 
 The package bundles LLVM 21 and a Rusticl build with pinned Mesa libclc builtins. The media OpenCL path continues to use the bundled Intel compiler. See the [build instructions](PRODUCTION.zh-CN.md#构建与打包) for source revisions and prerequisites.
 
@@ -14,7 +14,14 @@ The package bundles LLVM 21 and a Rusticl build with pinned Mesa libclc builtins
 - `accelp.so` combines Iris OpenGL, ANV Vulkan, GBM, VA-API and an experimental OpenCL implementation. Driver aliases are hard links. Preserve them when copying the package.
 - The same Debian package installs Rusticl and its private LLVM runtime, the Intel media compiler, musl service libraries and all project launchers. APT supplies standard dependencies, including FFmpeg, Weston and monitoring tools.
 
-Build the development package using the [packaging guide](PRODUCTION.zh-CN.md#构建与打包). Verify kernel headers and module signing before switching. Wait until all devices are idle and unload the previous driver before loading `accelp`. The new package `hyperv-accelp` replaces `hyperv-gpup`, registers DKMS project `accelp` and installs under `/opt/accelp`. Review the simulated APT transaction before migration. Intel NPU user space is installed separately.
+Download the [Debian 13 amd64 package and SHA256SUMS](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.13.0) or build from source using the [packaging guide](PRODUCTION.zh-CN.md#构建与打包). Verify kernel headers and module signing before switching. Wait until all devices are idle and unload the previous driver before loading `accelp`. The new package `hyperv-accelp` replaces `hyperv-gpup`, registers DKMS project `accelp` and installs under `/opt/accelp`. Review the simulated APT transaction before migration. Intel NPU user space is installed separately.
+
+```bash
+sha256sum -c SHA256SUMS
+sudo apt-get -s install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
+sudo apt install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
+dkms status -m accelp
+```
 
 Use `accelp-run` for the graphics and media environment or `accelp-rusticl` for general OpenCL workloads. Run `accelp-video info` to check video support. For an offscreen Wayland session use `accelp-wayland chromium` as an ordinary user with access to the render node. The package registers the Vulkan manifest and VA driver name. On the dedicated guest, `/etc/ld.so.conf.d/00-accelp.conf` prioritizes the matching graphics libraries in `/opt/accelp/lib` without replacing distro files. It leaves service settings and browser files untouched.
 

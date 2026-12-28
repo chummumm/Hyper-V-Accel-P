@@ -8,16 +8,18 @@
 
 ## 安装 Debian 包
 
-从 [v0.13.0 发行页](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.13.0) 下载 Debian 安装包和 SHA256SUMS，在下载目录执行下方命令。也可以[从源码构建](PRODUCTION.zh-CN.md#构建与打包)。Debian 包为 `hyperv-accelp`，DKMS 和内核模块均为 `accelp`，安装前缀为 `/opt/accelp`。升级前停止设备客户端，卸载旧模块后再加载新版。NPU 依赖见[单独说明](NPU.zh-CN.md)。
+从 [v0.14.0 发行页](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.14.0) 下载 Debian 安装包和 SHA256SUMS，在下载目录执行下方命令。也可以[从源码构建](PRODUCTION.zh-CN.md#构建与打包)。Debian 包为 `hyperv-accelp`，DKMS 和内核模块均为 `accelp`，安装前缀为 `/opt/accelp`。升级前停止设备客户端，卸载旧模块后再加载新版。NPU 依赖见[单独说明](NPU.zh-CN.md)。
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt-get -s install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
-sudo apt install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
+sudo apt-get -s install ./hyperv-accelp_0.14.0_amd64.deb "linux-headers-$(uname -r)"
+sudo apt install ./hyperv-accelp_0.14.0_amd64.deb "linux-headers-$(uname -r)"
 dkms status -m accelp
 modinfo -F signer accelp
 modinfo -F version accelp
 ```
+
+从 v0.13.0 升级时，安装程序在替换旧源码前移除该包登记的 DKMS `accelp/0.7.0`。请先核对内核头文件并保留旧包以备回退。
 
 从旧包迁移时，先检查模拟安装的结果。新包声明与旧主包和两份旧分包冲突并替换它们。v0.12.0 的卸载脚本会移除它登记的 gpup/0.6.0，独立手工安装的旧模块需要单独核对。安装器不强制卸载运行中的驱动。检查服务、脚本和自定义动态库搜索路径，改用新前缀。切换前确认能用已验证的旧包回退。
 
@@ -35,7 +37,7 @@ done
 
 - 安装前核对运行内核、头文件、GPU-P 分配、设备占用及模块冲突。升级时先排空工作，确保客户端不会在切换过程中自动启动。默认安装脚本不会卸载正在使用的驱动。切勿强制卸载。
 - 启用 Secure Boot 时，用本机 DKMS 的签名密钥。在需要注册公钥的客机上，核对本地证书指纹，通过客机的 MOK 流程注册并验证受信任状态。私钥只保存在客机。签名者非空还需确认内核接受加载。
-- 主包将 DKMS 源码放在 `/usr/src/accelp-0.7.0`，设置 modules-load，配置与驱动放在 `/opt/accelp`。新内核启用前核查对应模块和签名。首次安装使用 `sudo modprobe accelp`。热切换仅在空闲时执行 `sudo modprobe -r accelp && sudo modprobe accelp`。确认磁盘和运行版本均为 0.7.0。
+- 主包将 DKMS 源码放在 `/usr/src/accelp-0.8.0`，设置 modules-load，配置与驱动放在 `/opt/accelp`。新内核启用前核查对应模块和签名。首次安装使用 `sudo modprobe accelp`。热切换仅在空闲时执行 `sudo modprobe -r accelp && sudo modprobe accelp`。确认磁盘和运行版本均为 0.8.0。
 - 从手动安装迁移时，先运行 `type -a accelp-video accelp-wayland`。核对 `/usr/local/bin` 中的同名脚本是否仍有服务依赖。只清理已确认过期且没有引用的副本，安装器不删除自建脚本。包内 `/usr/lib/modules-load.d/accelp.conf` 负责开机加载。检查 `/etc/modules-load.d` 中是否存在同名覆盖项。
 - 安装包登记[系统 Vulkan 清单](IRIS.zh-CN.md#系统-vulkan-清单)及 VA 驱动名，使用 `/etc/ld.so.conf.d/00-accelp.conf` 让整台客机优先加载 `/opt/accelp/lib` 内的图形库。遇到不同内容的已有清单、同名库冲突或由别处管理的接口库，先核实归属。原有服务的库搜索路径和媒体目录继续由管理员管理。Plex 的配置见[应用说明](IRIS.zh-CN.md#plex)。
 

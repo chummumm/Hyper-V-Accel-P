@@ -3,6 +3,7 @@
  * Trusted clients only. No cross-process or shared BO support. */
 #include <linux/module.h>
 #include <drm/drm_drv.h>
+#include <drm/drm_print.h>
 #include <drm/drm_file.h>
 #include <drm/drm_gem.h>
 #include <drm/drm_gem_shmem_helper.h>
@@ -14,12 +15,20 @@ struct npup_session {
 	struct dxgdevice d;
 	struct d3dkmthandle ctx;
 	struct mutex lock;
+	/* Only fdinfo readers take stats_lock. One context on WDDM node 0
+	 * lives until the last reference to this file is dropped. */
+	struct mutex stats_lock;
+	atomic64_t batches, inferences;
+	u64 sampled_batches, running_ns;
+	unsigned long next_sample;
+	bool stats_valid;
 	struct list_head buffers;
 	u64 bytes;
 	u32 id, revision;
 	int failed;
 };
 static atomic64_t npup_id = ATOMIC64_INIT(0);
+static atomic64_t npup_queries, npup_stats_errors;
 static atomic64_t npup_sessions, npup_bytes, npup_jobs, npup_errors;
 static int npup_count(char *buf, const struct kernel_param *kp)
 {
@@ -30,6 +39,8 @@ module_param_cb(npu_clients, &npup_counts, &npup_sessions, 0444);
 module_param_cb(npu_bytes, &npup_counts, &npup_bytes, 0444);
 module_param_cb(npu_inferences, &npup_counts, &npup_jobs, 0444);
 module_param_cb(npu_errors, &npup_counts, &npup_errors, 0444);
+module_param_cb(npu_stats_queries, &npup_counts, &npup_queries, 0444);
+module_param_cb(npu_stats_errors, &npup_counts, &npup_stats_errors, 0444);
 static void npup_drop_buffers(struct npup_session *s);
 
 static int npup_open(struct drm_device *drm, struct drm_file *file)
@@ -71,6 +82,8 @@ static int npup_open(struct drm_device *drm, struct drm_file *file)
 	dev_info_once(drm->dev, "npup: Hyper-V compute adapter %04x:%04x, IVPU 37xx test ABI\n",
 		      ids[1], ids[2]);
 	mutex_init(&s->lock);
+	mutex_init(&s->stats_lock);
+	s->next_sample = jiffies;
 	INIT_LIST_HEAD(&s->buffers);
 	kref_get(&a->adapter_kref);
 	file->driver_priv = s;
@@ -177,12 +190,63 @@ static long npup_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 	return rc;
 }
 
+/* Only sample after completed work. Never take the submission mutex or
+ * use the reader's process handle. A failed query does not fail inference. */
+static void npup_sample(struct npup_session *s, struct drm_device *dev)
+{
+	struct dxgadapter *a = s->d.adapter;
+	u64 batches = atomic64_read(&s->batches), ns;
+	int idx, rc;
+
+	if (batches == s->sampled_batches || time_before(jiffies, s->next_sample))
+		return;
+	s->stats_valid = false;
+	if (!drm_dev_enter(dev, &idx))
+		return;
+	if (!down_read_trylock(&a->core_lock))
+		goto leave;
+	if (!dxgadapter_is_active(a))
+		goto unlock;
+
+	atomic64_inc(&npup_queries);
+	rc = accelp_running_ns(s->d.process, a, 0, &ns);
+	if (rc || ns < s->running_ns) {
+		atomic64_inc(&npup_stats_errors);
+		s->next_sample = jiffies + 5 * HZ;
+	} else {
+		s->running_ns = ns;
+		s->sampled_batches = batches;
+		s->next_sample = jiffies + msecs_to_jiffies(100);
+		s->stats_valid = true;
+	}
+unlock:
+	up_read(&a->core_lock);
+leave:
+	drm_dev_exit(idx);
+}
+
+static void npup_fdinfo(struct drm_printer *pr, struct drm_file *file)
+{
+	struct npup_session *s = file->driver_priv;
+
+	if (!s)
+		return;
+	mutex_lock(&s->stats_lock);
+	npup_sample(s, file->minor->dev);
+	/* htop treats all drm-engine-* times as GPU work. */
+	if (s->stats_valid)
+		drm_printf(pr, "accelp-npu-time:\t%llu ns\n", s->running_ns);
+	drm_printf(pr, "accelp-npu-inferences:\t%lld\n", atomic64_read(&s->inferences));
+	mutex_unlock(&s->stats_lock);
+}
+
 #include "npup_bo.inc"
 static const struct drm_ioctl_desc npup_ioctls[] = {
     DRM_IOCTL_DEF_DRV(IVPU_GET_PARAM, npup_param, DRM_RENDER_ALLOW), NPUP_IOCTLS};
 static const struct file_operations npup_fops = {
     .owner = THIS_MODULE,
     .open = accel_open,
+    .show_fdinfo = drm_show_fdinfo,
     .release = drm_release,
     .unlocked_ioctl = npup_ioctl,
     .poll = drm_poll,
@@ -194,6 +258,7 @@ static const struct file_operations npup_fops = {
 static const struct drm_driver npup_drv = {
     .driver_features = DRIVER_GEM | DRIVER_COMPUTE_ACCEL,
     .open = npup_open,
+    .show_fdinfo = npup_fdinfo,
     .postclose = npup_close,
     .ioctls = npup_ioctls,
     .num_ioctls = ARRAY_SIZE(npup_ioctls),

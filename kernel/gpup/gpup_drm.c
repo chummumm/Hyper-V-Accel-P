@@ -128,8 +128,8 @@ static int gpup_health_ioctl(struct drm_device *dev, void *data, struct drm_file
 /* QUERYSTATISTICS returns the client's cumulative engine time, not the
  * elapsed time between a submission and a CPU fence wait. The WSL header
  * represents the node selector and result union as opaque byte arrays. */
-static int gpup_running_ns(struct dxgprocess *p, struct dxgadapter *a,
-			   u32 node, u64 *ns)
+int accelp_running_ns(struct dxgprocess *p, struct dxgadapter *a,
+		      u32 node, u64 *ns)
 {
 	struct d3dkmt_querystatistics q = {};
 	s64 ticks;
@@ -143,7 +143,6 @@ static int gpup_running_ns(struct dxgprocess *p, struct dxgadapter *a,
 	 * the VMBus header selects the owner, never the task reading /proc. */
 	memcpy(q.size + offsetofend(struct d3dkmt_querystatistics, result),
 	       &node, sizeof(node));
-	atomic64_inc(&stats_queries);
 	ret = dxgvmb_send_query_statistics(p->host_handle, a, &q);
 	if (ret)
 		return ret;
@@ -230,7 +229,8 @@ static void gpup_sample(struct dxgprocess *p, struct drm_device *dev)
 			continue;
 		if (smp_load_acquire(&p->gpup_stats_period) != period)
 			goto release;
-		ret = gpup_running_ns(p, a, i, &ns);
+		atomic64_inc(&stats_queries);
+		ret = accelp_running_ns(p, a, i, &ns);
 		/* An in-flight reply from a retired period is stale. Do not
 		 * apply its result or its retry delay to the next device. */
 		if (smp_load_acquire(&p->gpup_stats_period) != period)

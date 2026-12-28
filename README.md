@@ -2,7 +2,7 @@
 
 在 Hyper-V Linux 客机中用一个驱动管理 Intel GPU 和 NPU 分区。GPU 提供 OpenGL、Vulkan 和 VA-API，NPU 通过 Level Zero 和 OpenVINO 执行推理。客机可以只分配 GPU、只分配 NPU，或同时分配两者。
 
-**v0.13.0 正式支持 Intel NPU 分区推理**。在 Debian 13 amd64 和 Arrow Lake-S 上，`accelp.ko` 0.7.0 已验证可单独使用 Intel AI Boost（`8086:AD1D`），也可与核显（`8086:7D67`）同时工作。推理需要单独安装 Intel Level Zero 和 OpenVINO。详见 [NPU 配置、权限和共享张量示例](docs/NPU.zh-CN.md)。
+**v0.14.0 新增按进程查看 NPU 使用率的命令 `accelpctl npu PID`**。在 Debian 13 amd64 和 Arrow Lake-S 上，`accelp.ko` 0.8.0 支持单独使用 Intel AI Boost（`8086:AD1D`），也可与核显（`8086:7D67`）同时工作。推理需要单独安装 Intel Level Zero 和 OpenVINO。详见 [NPU 配置、权限和共享张量示例](docs/NPU.zh-CN.md)。
 
 [下载发行包](https://github.com/chummumm/Hyper-V-Accel-P/releases/latest) · [安装与内核构建](docs/NATIVE.zh-CN.md) · [用户态构建与应用配置](docs/IRIS.zh-CN.md) · [验证结果和限制](docs/VALIDATION.zh-CN.md) · [English](docs/README.en.md)
 
@@ -16,7 +16,7 @@
 
 ## 安装
 
-- **v0.13.0** 适用于 Debian 13 amd64。下载[安装包和 SHA256SUMS](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.13.0)，按[部署说明](docs/PRODUCTION.zh-CN.md#安装-debian-包)校验并安装。应用入口统一使用 `accelp-` 前缀。DRM 名称和 VA 驱动名改为 `accelp`，请同步升级内核模块与用户态，更新应用的启动命令和库路径。使用 `accelpctl status` 查看设备和计数。
+- **v0.14.0** 适用于 Debian 13 amd64。下载[安装包和 SHA256SUMS](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.14.0)，按[部署说明](docs/PRODUCTION.zh-CN.md#安装-debian-包)校验并安装。应用入口统一使用 `accelp-` 前缀。DRM 名称和 VA 驱动名改为 `accelp`，请同步升级内核模块与用户态，更新应用的启动命令和库路径。使用 `accelpctl status` 查看设备和计数。
 - **按分区启用**。开机加载一个共享模块。只有对应分区绑定成功后才注册设备节点，应用打开设备后才创建客户端。仅使用 GPU 时无需安装 NPU 运行库。
 
 ## 驱动结构

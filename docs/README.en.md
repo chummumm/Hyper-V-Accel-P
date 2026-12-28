@@ -1,12 +1,12 @@
 # Hyper-V Accel-P
 
-**Release `v0.13.0` officially supports Intel NPU inference on Hyper-V.** The guest module `accelp.ko` 0.7.0 supports a GPU partition, an NPU partition, or both. We verified Intel AI Boost (`8086:AD1D`) and the Arrow Lake-S iGPU (`8086:7D67`) on Debian 13 amd64. The module loads at boot and registers a device node for each bound partition. Opening a node creates a client session.
+**Release `v0.14.0` adds per-process NPU utilization.** The guest module `accelp.ko` 0.8.0 supports a GPU partition, an NPU partition, or both. We verified Intel AI Boost (`8086:AD1D`) and the Arrow Lake-S iGPU (`8086:7D67`) on Debian 13 amd64. The module loads at boot and registers a device node for each bound partition. Opening a node creates a client session.
 
 NPU inference requires separately installed Intel Level Zero and OpenVINO runtimes. The process that opens the NPU device must have `CAP_SYS_ADMIN` and issue its own ioctls. See the [NPU guide](NPU.zh-CN.md) for the supported configuration and limits. The [shared I/O test](../tests/npu/shared_io.py) verifies application-side sharing of the inference request’s mapped buffers.
 
-The new tools use the `accelp-` prefix. Upgrade the guest module and libraries together. The DRM name and VA driver name are now `accelp`. Run `accelpctl status` to list nodes and counters.
+The new tools use the `accelp-` prefix. Upgrade the guest module and libraries together. The DRM name and VA driver name are now `accelp`. Run `accelpctl status` to list nodes and counters. For a running inference process, use `sudo accelpctl npu PID` to sample WDDM node 0 over one second. The tool reports the busy time attributed to that process and the elapsed time in nanoseconds. The NPU counter stays separate from the GPU percentage in stock htop. The first completed batch and a readable procfs entry are required.
 
-Release `v0.13.0` pairs DKMS 0.7.0 with one unified library. It automatically selects among 106 PCI IDs from Xe-LP (including Alder Lake-N) through Xe3P. Run `accelp-probe --list` for the offline catalog or `accelp-probe --report /dev/dri/renderD128` for detected routes. Other PCI IDs have only been tested offline. [VVC Main 10](VVC.zh-CN.md) decode targets 29 Lunar Lake, Panther Lake and Nova Lake IDs, subject to an available decode engine and a VA-API capable VVC client. Wildcat Lake, Arrow Lake and Alder Lake-N do not expose VVC. No VVC encoder is advertised.
+Release `v0.14.0` pairs DKMS 0.8.0 with one unified library. It automatically selects among 106 PCI IDs from Xe-LP (including Alder Lake-N) through Xe3P. Run `accelp-probe --list` for the offline catalog or `accelp-probe --report /dev/dri/renderD128` for detected routes. Other PCI IDs have only been tested offline. [VVC Main 10](VVC.zh-CN.md) decode targets 29 Lunar Lake, Panther Lake and Nova Lake IDs, subject to an available decode engine and a VA-API capable VVC client. Wildcat Lake, Arrow Lake and Alder Lake-N do not expose VVC. No VVC encoder is advertised.
 
 The package bundles LLVM 21 and a Rusticl build with pinned Mesa libclc builtins. The media OpenCL path continues to use the bundled Intel compiler. See the [build instructions](PRODUCTION.zh-CN.md#构建与打包) for source revisions and prerequisites.
 
@@ -16,12 +16,12 @@ The package bundles LLVM 21 and a Rusticl build with pinned Mesa libclc builtins
 - `accelp.so` combines Iris OpenGL, ANV Vulkan, GBM, VA-API and an experimental OpenCL implementation. Driver aliases are hard links. Preserve them when copying the package.
 - The same Debian package installs Rusticl and its private LLVM runtime, the Intel media compiler, musl service libraries and all project launchers. APT supplies standard dependencies, including FFmpeg, Weston and monitoring tools.
 
-Download the [Debian 13 amd64 package and SHA256SUMS](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.13.0) or build from source using the [packaging guide](PRODUCTION.zh-CN.md#构建与打包). Verify kernel headers and module signing before switching. Wait until all devices are idle and unload the previous driver before loading `accelp`. The new package `hyperv-accelp` replaces `hyperv-gpup`, registers DKMS project `accelp` and installs under `/opt/accelp`. Review the simulated APT transaction before migration. Intel NPU user space is installed separately.
+Download the [Debian 13 amd64 package and SHA256SUMS](https://github.com/chummumm/Hyper-V-Accel-P/releases/tag/v0.14.0) or build from source using the [packaging guide](PRODUCTION.zh-CN.md#构建与打包). Verify kernel headers and module signing before switching. Wait until all devices are idle and unload the previous driver before loading `accelp`. The new package `hyperv-accelp` replaces `hyperv-gpup`, registers DKMS project `accelp` and installs under `/opt/accelp`. Review the simulated APT transaction before migration. Intel NPU user space is installed separately.
 
 ```bash
 sha256sum -c SHA256SUMS
-sudo apt-get -s install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
-sudo apt install ./hyperv-accelp_0.13.0_amd64.deb "linux-headers-$(uname -r)"
+sudo apt-get -s install ./hyperv-accelp_0.14.0_amd64.deb "linux-headers-$(uname -r)"
+sudo apt install ./hyperv-accelp_0.14.0_amd64.deb "linux-headers-$(uname -r)"
 dkms status -m accelp
 ```
 

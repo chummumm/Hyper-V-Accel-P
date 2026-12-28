@@ -109,9 +109,11 @@ static int npup_submit(struct drm_device *dev, void *arg, struct drm_file *file)
 		off += size;
 	}
 	rc = npup_run_batch(s, b->va + q->commands_offset, len);
-	if (!rc)
+	if (!rc) {
 		atomic64_add(nn, &npup_jobs);
-	else {
+		atomic64_add(nn, &s->inferences);
+		atomic64_inc(&s->batches);
+	} else {
 		atomic64_inc(&npup_errors);
 		s->failed = rc < 0 ? rc : -EIO;
 		rc = s->failed;

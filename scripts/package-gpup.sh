@@ -8,7 +8,7 @@ dest=$(realpath -m "${2:?new package directory}")
 mkdir "$dest"
 scratch=$(mktemp -d "$dest/.deb.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
-version=0.13.0
+version=0.14.0
 module=$(sed -n 's/^PACKAGE_VERSION="\([0-9.]*\)"$/\1/p' "$root/kernel/gpup/dkms.conf")
 [[ $module =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 cmp "$root/kernel/gpup/dkms.conf" "$inputs/src/accelp-$module/dkms.conf"
@@ -120,6 +120,13 @@ for file in /opt/accelp/musl/libva.so.2 /opt/accelp/musl/libdrm.so.2; do
         fi
     fi
 done
+# The 0.13.0 prerm handles removal only. Unregister its DKMS source
+# before dpkg replaces it, leaving independent registrations alone.
+if [ "$1" = upgrade ] && [ "${2:-}" = 0.13.0 ] &&
+   [ "$(readlink -f /var/lib/dkms/accelp/0.7.0/source || :)" = /usr/src/accelp-0.7.0 ] &&
+   dpkg-query -L hyperv-accelp | grep -Fxq /usr/src/accelp-0.7.0/dkms.conf; then
+    dkms remove accelp/0.7.0 --all
+fi
 SH
 cat >"$pkg/DEBIAN/postinst" <<'SH'
 #!/bin/sh

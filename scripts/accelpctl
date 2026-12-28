@@ -15,12 +15,62 @@ case ${1:-status} in
                     */accel/*) echo "npu=/dev/accel/${path##*/}" ;;
                 esac
             done
-            for p in open_files live_allocations live_fences npu_clients npu_bytes npu_inferences npu_errors; do
+            for p in open_files live_allocations live_fences npu_clients npu_bytes npu_inferences npu_errors npu_stats_queries npu_stats_errors; do
                 [[ -r $sys/parameters/$p ]] && echo "$p=$(cat "$sys/parameters/$p")"
             done
             exit 0
         fi
         echo 'Accel-P is not loaded' >&2
         exit 1 ;;
-    *) echo 'Usage: accelpctl [status]' >&2; exit 2 ;;
+    npu)
+        [[ $# == 2 && $2 =~ ^[1-9][0-9]*$ ]] || { echo 'Usage: accelpctl npu PID' >&2; exit 2; }
+        exec python3 -I - "$2" <<'PYTHON'
+import os
+from pathlib import Path
+import sys
+import time
+
+proc = Path("/proc") / sys.argv[1]
+
+
+def sample():
+    times = {}
+    for fd in (proc / "fd").iterdir():
+        try:
+            if not os.readlink(fd).startswith("/dev/accel/accel"):
+                continue
+            lines = (proc / "fdinfo" / fd.name).read_text().splitlines()
+        except FileNotFoundError:
+            continue
+        fields = dict(line.split(":", 1) for line in lines if ":" in line)
+        if "accelp-npu-inferences" not in fields:
+            continue
+        client = fields["drm-client-id"].strip()
+        if client in times:
+            continue
+        value = fields.get("accelp-npu-time", "").split()
+        if not value:
+            if int(fields["accelp-npu-inferences"]):
+                sys.exit("NPU timing unavailable. Check npu_stats_errors.")
+            continue
+        times[client] = int(value[0])
+    if not times:
+        sys.exit("No sampled Accel-P NPU client. Check the PID, driver and workload.")
+    return time.monotonic_ns(), times
+
+
+try:
+    start, before = sample()
+    time.sleep(1)
+    end, after = sample()
+except OSError as error:
+    sys.exit(str(error))
+if before.keys() != after.keys() or any(after[k] < before[k] for k in after):
+    sys.exit("NPU clients changed during sampling. Retry with a stable workload.")
+busy = sum(after[k] - before[k] for k in after)
+print(f"PID={proc.name} NPU={min(100, 100 * busy / (end - start)):.1f}% "
+      f"busy_ns={busy} elapsed_ns={end - start}")
+PYTHON
+        ;;
+    *) echo 'Usage: accelpctl [status | npu PID]' >&2; exit 2 ;;
 esac
